@@ -8,7 +8,7 @@
       "description": "Harness versions annotated with '# renovate:' in the Dockerfiles.",
       "managerFilePatterns": ["/(^|/)Dockerfile$/"],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+ARG \\w+_VERSION=(?<currentValue>\\S+)"
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?(?: versioning=(?<versioning>\\S+))?\\s+ARG \\w+_VERSION=(?<currentValue>\\S+)"
       ]
     }
   ],
@@ -28,6 +28,12 @@
       "description": "Group GitHub Actions bumps.",
       "matchManagers": ["github-actions"],
       "groupName": "github actions"
+    },
+    {
+      "description": "Auto-merge opencode patch/minor bumps; a major (v3) needs review.",
+      "matchDepNames": ["anomalyco/opencode"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
     }
   ]
 }
