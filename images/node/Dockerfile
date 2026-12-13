@@ -7,7 +7,7 @@
 #   docker build -f images/node/Dockerfile --build-arg BASE_REF=llm-toolkit:base -t llm-toolkit:node .
 #   docker build -f images/node/Dockerfile --build-arg BASE_REF=ghcr.io/you/llm-toolkit:base -t ghcr.io/you/llm-toolkit:node .
 
-ARG NODE_IMAGE=node:24-bookworm-slim
+ARG NODE_IMAGE=node:26-bookworm-slim
 ARG BASE_REF=llm-toolkit:base
 
 FROM ${NODE_IMAGE} AS node
