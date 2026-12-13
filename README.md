@@ -91,13 +91,16 @@ export LLM_REGISTRY=ghcr.io/jameshudson/
 make publish      # builds and pushes llm-toolkit:{base,node,opencode}
 ```
 
-`LLM_REGISTRY` is the prefix before `llm-toolkit` (trailing slash). With it set,
-`llm` re-pulls the images on every launch, so a newly published release is
-picked up automatically; if the pull fails it falls back to the local image,
-then a local build. Set `LLM_PULL=0` to skip the refresh (e.g. offline). With it
-empty, images use local tags and are built on demand. GHCR packages are private
-by default — run `docker login ghcr.io` (or make the package public in its
-settings) before pulling.
+`LLM_REGISTRY` is the prefix before `llm-toolkit` (trailing slash). `install.sh`
+records it in the installed copy (default `ghcr.io/<repo owner>/`), so an
+installed `llm` re-pulls the images on every launch and a newly published
+release is picked up automatically; if the pull fails it falls back to the local
+image, then a local build. Set `LLM_PULL=0` to skip the refresh (e.g. offline).
+Pass `--registry ''` (or `LLM_REGISTRY=`) to install for local builds, or set
+`LLM_REGISTRY` in a repo's `.env` to override the default. A git clone keeps
+local tags unless `LLM_REGISTRY` is set. GHCR packages are private by default —
+run `docker login ghcr.io` (or make the package public in its settings) before
+pulling.
 
 ## Images
 
