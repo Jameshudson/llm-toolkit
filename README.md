@@ -287,10 +287,19 @@ manual dispatch) using the root `renovate.json`. It opens PRs for:
 - the Dockerfile base images (`debian:bookworm-slim`, `node:24-bookworm-slim`);
 - the GitHub Actions used in `.github/workflows/`;
 - the harness versions — annotate an `ARG` with `# renovate:` (see
-  `images/opencode/Dockerfile`, `images/pi/Dockerfile`).
+  `images/pi/Dockerfile` and `images/opencode/Dockerfile`).
+
+OpenCode v2 ships as a native binary, so `images/opencode/Dockerfile` tracks
+plain `vX.Y.Z` tags from `anomalyco/opencode` GitHub releases (`extractVersion`
+skips the repo's `vscode-v*` / `process-daemon-v*` / `cli-rs-v*` release lines)
+rather than the npm package, which stays on 1.x. Renovate auto-merges patch and
+minor opencode bumps; the merge lands on `main`, `images/**` changes, and
+`.github/workflows/images.yml` rebuilds and publishes the images.
 
 Add a `RENOVATE_TOKEN` repo secret: a classic PAT with `repo` scope, plus
-`workflow` so it may update files under `.github/workflows/`.
+`workflow` so it may update files under `.github/workflows/`. The token also has
+to perform the auto-merge: merges made with the workflow's own `GITHUB_TOKEN`
+do not trigger `images.yml`, so an auto-merge would publish nothing.
 
 ## Notes
 

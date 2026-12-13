@@ -8,13 +8,28 @@
 ARG NODE_REF=llm-toolkit:node
 FROM ${NODE_REF}
 
-# renovate: datasource=npm depName=opencode-ai
-ARG OPENCODE_VERSION=1.19.0
+# OpenCode v2 ships as a native binary; there is no 2.x on npm. Track the plain
+# vX.Y.Z release tags — extractVersion filters the repo's other release lines
+# (vscode-v*, process-daemon-v*, cli-rs-v*), which semver-coerced would accept.
+# renovate: datasource=github-releases depName=anomalyco/opencode extractVersion=^v(?<version>\d+\.\d+\.\d+)$
+ARG OPENCODE_VERSION=2.5.1
 
-# The npm shim fetches the platform binary in its postinstall, so scripts stay on.
-RUN npm install -g opencode-ai@${OPENCODE_VERSION} \
- && npm cache clean --force \
- && opencode --version
+# Match the official packaging: use the baseline x64 build (like the Homebrew
+# formula) so the image also runs on x86 hosts without AVX2.
+ARG TARGETARCH
+RUN set -eux; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) asset="opencode-linux-x64-baseline.tar.gz" ;; \
+      arm64) asset="opencode-linux-arm64.tar.gz" ;; \
+      *) echo "unsupported architecture: ${TARGETARCH:-unknown}" >&2; exit 1 ;; \
+    esac; \
+    base="https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}"; \
+    curl -fsSL -o "/tmp/${asset}" "${base}/${asset}"; \
+    curl -fsSL -o /tmp/SHA256SUMS "${base}/SHA256SUMS"; \
+    ( cd /tmp && grep " ${asset}\$" SHA256SUMS | sha256sum -c - ); \
+    tar -xzf "/tmp/${asset}" -C /usr/local/bin opencode; \
+    rm -f "/tmp/${asset}" /tmp/SHA256SUMS; \
+    opencode --version
 
 # OpenCode-specific entrypoint hook (config seeding); base stays harness-agnostic.
 COPY images/opencode/entrypoint.d/ /etc/llm-toolkit/entrypoint.d/
