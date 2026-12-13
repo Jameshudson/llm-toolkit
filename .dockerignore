@@ -1,8 +1,6 @@
 .git
-template
 .env
 data
+.llm-toolkit
 README.md
 Makefile
-install.sh
-uninstall.sh
