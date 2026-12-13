@@ -1,12 +1,15 @@
 # syntax=docker/dockerfile:1
 #
-# llm-toolkit — opencode harness image (node + opencode).
+# llm-toolkit opencode image — base + OpenCode (agent layer). Build:
+#   docker build -f images/opencode/Dockerfile --build-arg BASE_REF=llm-toolkit:base -t llm-toolkit:opencode .
 #
-# Build (local tag) or publish (registry tag):
-#   docker build -f images/opencode/Dockerfile --build-arg NODE_REF=llm-toolkit:node -t llm-toolkit:opencode .
+# OpenCode v2 is a self-contained native binary: no Node runtime is required.
+# Consumers that need npx-based MCP servers should derive from :node instead.
 
-ARG NODE_REF=llm-toolkit:node
-FROM ${NODE_REF}
+ARG BASE_REF=llm-toolkit:base
+FROM ${BASE_REF}
+
+USER root
 
 # OpenCode v2 ships as a native binary; there is no 2.x on npm. Track the plain
 # vX.Y.Z release tags — extractVersion filters the repo's other release lines
@@ -29,10 +32,12 @@ RUN set -eux; \
     ( cd /tmp && grep " ${asset}\$" SHA256SUMS | sha256sum -c - ); \
     tar -xzf "/tmp/${asset}" -C /usr/local/bin opencode; \
     rm -f "/tmp/${asset}" /tmp/SHA256SUMS; \
-    opencode --version
+    opencode --version; \
+    chown -R dev:dev /home/dev
 
-# OpenCode-specific entrypoint hook (config seeding); base stays harness-agnostic.
+# Agent-specific hook: seed config into the writable config dir.
 COPY images/opencode/entrypoint.d/ /etc/llm-toolkit/entrypoint.d/
 RUN chmod +x /etc/llm-toolkit/entrypoint.d/*.sh
 
+USER dev
 CMD ["opencode"]

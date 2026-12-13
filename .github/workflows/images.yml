@@ -1,7 +1,7 @@
 name: images
 
 # Build and publish the llm-toolkit images to GHCR:
-#   ghcr.io/<owner>/llm-toolkit:{base,node,opencode}
+#   ghcr.io/<owner>/llm-toolkit:{base,node,python,go,rust,opencode}
 # plus versioned tags (see images/VERSION) and an immutable per-commit tag.
 # Multi-arch (amd64 + arm64) so Apple Silicon pulls a native image.
 #
@@ -110,6 +110,51 @@ jobs:
           cache-from: type=gha,scope=node
           cache-to: type=gha,mode=max,scope=node
 
+      - name: python
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: images/python/Dockerfile
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          build-args: BASE_REF=${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:base
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:python
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:python-${{ steps.ver.outputs.name }}
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:python-sha-${{ steps.ver.outputs.sha }}
+          cache-from: type=gha,scope=python
+          cache-to: type=gha,mode=max,scope=python
+
+      - name: go
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: images/go/Dockerfile
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          build-args: BASE_REF=${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:base
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:go
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:go-${{ steps.ver.outputs.name }}
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:go-sha-${{ steps.ver.outputs.sha }}
+          cache-from: type=gha,scope=go
+          cache-to: type=gha,mode=max,scope=go
+
+      - name: rust
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: images/rust/Dockerfile
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          build-args: BASE_REF=${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:base
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:rust
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:rust-${{ steps.ver.outputs.name }}
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:rust-sha-${{ steps.ver.outputs.sha }}
+          cache-from: type=gha,scope=rust
+          cache-to: type=gha,mode=max,scope=rust
+
       - name: opencode
         uses: docker/build-push-action@v6
         with:
@@ -117,7 +162,7 @@ jobs:
           file: images/opencode/Dockerfile
           platforms: ${{ env.PLATFORMS }}
           push: true
-          build-args: NODE_REF=${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:node
+          build-args: BASE_REF=${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:base
           tags: |
             ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:opencode
             ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:opencode-${{ steps.ver.outputs.name }}
