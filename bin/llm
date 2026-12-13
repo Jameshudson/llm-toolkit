@@ -130,9 +130,17 @@ CONFIG_PI="$STATE_DIR/config/pi/agent"
 [ -d "$CONFIG_PI" ] || CONFIG_PI="$TEMPLATE/config/pi/agent"
 
 # Image refs. LLM_REGISTRY is the prefix before "llm-toolkit", e.g.
-# "ghcr.io/you/" (trailing slash). Empty means local tags. LLM_IMAGE overrides
-# the harness image entirely.
-REGISTRY="${LLM_REGISTRY:-}"
+# "ghcr.io/you/" (trailing slash). An explicit LLM_REGISTRY wins (empty means
+# local tags); otherwise an installed toolkit uses the .registry written by
+# install.sh, and a git clone builds local tags.
+# LLM_IMAGE overrides the harness image entirely.
+if [ -n "${LLM_REGISTRY+x}" ]; then
+  REGISTRY="$LLM_REGISTRY"
+elif [ -f "$TOOLKIT_DIR/.registry" ]; then
+  REGISTRY="$(tr -d '[:space:]' < "$TOOLKIT_DIR/.registry")"
+else
+  REGISTRY=""
+fi
 img() { printf '%s' "${REGISTRY}llm-toolkit:$1"; }
 
 WORKDIR="${WORKDIR:-$REPO_ROOT}"

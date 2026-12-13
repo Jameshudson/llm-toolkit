@@ -12,6 +12,8 @@
 #   PREFIX     install prefix (default ~/.local)      --prefix DIR
 #   LLM_REPO   GitHub owner/repo                      --repo owner/repo
 #   LLM_REF    branch or tag (default main)           --ref REF
+#   LLM_REGISTRY  image registry prefix               --registry PREFIX
+#                 (default ghcr.io/<repo owner>/; empty = build locally)
 #
 # Copies the toolkit to <prefix>/share/llm-toolkit and puts `llm` and `or-key`
 # on PATH via wrappers in <prefix>/bin. Remove with ./uninstall.sh.
@@ -21,13 +23,21 @@ REPO="${LLM_REPO:-Jameshudson/llm-toolkit}"
 REF="${LLM_REF:-main}"
 
 PREFIX="${PREFIX:-$HOME/.local}"
+REGISTRY_SET=""
+if [ -n "${LLM_REGISTRY+x}" ]; then
+  REGISTRY="$LLM_REGISTRY"; REGISTRY_SET=1
+else
+  REGISTRY=""
+fi
 while [ $# -gt 0 ]; do
   case "$1" in
     --prefix)   PREFIX="${2:?--prefix needs a value}"; shift 2 ;;
     --prefix=*) PREFIX="${1#*=}"; shift ;;
     --repo)     REPO="${2:?--repo needs a value}"; shift 2 ;;
     --ref)      REF="${2:?--ref needs a value}"; shift 2 ;;
-    -h|--help)  echo "usage: install.sh [--prefix DIR] [--repo owner/repo] [--ref REF]"; exit 0 ;;
+    --registry)   REGISTRY="${2:?--registry needs a value}"; REGISTRY_SET=1; shift 2 ;;
+    --registry=*) REGISTRY="${1#*=}"; REGISTRY_SET=1; shift ;;
+    -h|--help)  echo "usage: install.sh [--prefix DIR] [--repo owner/repo] [--ref REF] [--registry PREFIX]"; exit 0 ;;
     *)          PREFIX="$1"; shift ;;
   esac
 done
@@ -79,6 +89,22 @@ for item in bin images template include.mk; do
   cp -R "$SRC/$item" "$DEST/$item"
 done
 say "  installed toolkit to $DEST"
+
+# Record where this install's images live. bin/llm defaults to this registry, so
+# an installed CLI re-pulls published images on every launch; a git clone has no
+# .registry and keeps using local tags.
+if [ -n "$REGISTRY_SET" ]; then
+  reg="$REGISTRY"
+else
+  reg="ghcr.io/$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')/"
+fi
+if [ -n "$reg" ]; then
+  printf '%s\n' "$reg" > "$DEST/.registry"
+  say "  registry: $reg (images re-pull on launch; LLM_PULL=0 to skip)"
+else
+  rm -f "$DEST/.registry"
+  say "  registry: none (local images, built on demand)"
+fi
 
 # --- wrappers -----------------------------------------------------------------
 for c in llm or-key; do
