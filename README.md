@@ -1,23 +1,81 @@
 # llm-toolkit
 
-Build (and optionally publish) the Docker images that run OpenCode inside a
-container — nothing installed on the host.
+A baseline container stack for coding agents. Publish `base`, `node` and
+`opencode` images once; other projects `FROM` them, add their tools and config,
+and inherit a working entrypoint, SSH handling and clipboard support.
 
-This repo builds images only. The `llm` CLI, `or-key`, the installer and the
-per-repo `.llm-toolkit/` tooling that used to live here have been removed; run
-the images directly with `docker run`.
+This repo builds the images only — there is no CLI. Consume them with
+`docker run` or, more commonly, as the base of another Dockerfile.
 
-## Images
+## Layers
 
 | Image | Contents |
 |---|---|
 | `llm-toolkit:base` | Debian bookworm-slim + git, ripgrep, jq, curl, ssh, archive tools, and OSC 52 clipboard shims. No Node, no harness. |
-| `llm-toolkit:node` | base + Node 24. |
-| `llm-toolkit:opencode` | node + OpenCode (v2 native binary, checksum-verified). |
+| `llm-toolkit:node` | `base` + Node 24 (copied from `node:24-bookworm-slim`). |
+| `llm-toolkit:opencode` | `node` + OpenCode v2 (native binary, checksum-verified), with its config-seeding hook. |
 
-All images share the entrypoint in `images/base/entrypoint.sh`, which prepares
-`/workspace` and runs any hooks under `/etc/llm-toolkit/entrypoint.d/` before
-exec'ing the command.
+## Using as a base
+
+```dockerfile
+# examples/derived/Dockerfile
+ARG LLM_IMAGE=ghcr.io/jameshudson/llm-toolkit:opencode
+FROM ${LLM_IMAGE}
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-client \
+ && rm -rf /var/lib/apt/lists/*
+
+# The opencode image copies /opt/opencode-config into ~/.config/opencode on start.
+COPY config/opencode.jsonc /opt/opencode-config/opencode.jsonc
+
+# Hooks run in name order before the container's command.
+COPY hooks/20-project.sh /etc/llm-toolkit/entrypoint.d/20-project.sh
+RUN chmod +x /etc/llm-toolkit/entrypoint.d/20-project.sh
+```
+
+Build and run it (the context is the example directory, not the repo root):
+
+```sh
+docker build -f examples/derived/Dockerfile -t my-agent examples/derived
+docker run --rm -it -v "$PWD:/workspace" -e OPENROUTER_API_KEY my-agent
+```
+
+A complete, buildable example lives in [`examples/derived/`](examples/derived).
+Pin a released tag in real projects, e.g.
+`:opencode-0.1.2` or `:opencode-sha-abc1234`.
+
+## Contract
+
+Anything a consumer can rely on; changing it is a breaking change.
+
+| Item | Contract |
+|---|---|
+| User | `root` |
+| Working directory | `/workspace` |
+| Entrypoint | `/usr/local/bin/entrypoint.sh`; `exec`s the container command |
+| Start hooks | `/etc/llm-toolkit/entrypoint.d/*.sh` (sorted), then `/opt/llm-toolkit/on-start.sh`; best-effort, run from `/workspace` |
+| SSH | Mount the host's `~/.ssh` at `/root/.ssh-host`; the entrypoint copies it to `/root/.ssh` and strips host-only `IdentityAgent` lines |
+| Clipboard | `xclip`, `xsel`, `wl-copy`, `wl-paste` are shims that forward copies to the host over OSC 52 |
+| Build args | `BASE_REF` (node), `NODE_REF` (harness), `OPENCODE_VERSION`, `TARGETARCH` (multi-arch builds) |
+
+The base entrypoint knows nothing about any harness; harness-specific setup
+ships as a hook inside the harness image (OpenCode seeds its config that way).
+
+## Tags and versions
+
+| Tag | Example | Meaning |
+|---|---|---|
+| `:<layer>` | `:opencode` | floating latest |
+| `:<layer>-<version>` | `:opencode-0.1.2` | toolkit release (`images/VERSION`) |
+| `:<layer>-sha-<short>` | `:opencode-sha-abc1234` | immutable, per commit |
+
+`images/VERSION` is the toolkit's own release counter, independent of the
+OpenCode version inside the image. Releases are automatic: a push to `main`
+that changes `images/**` patch-bumps the version, publishes, and tags
+`v<version>`. While the version is `0.x`, treat every release as potentially
+breaking the contract; pin `:<layer>-<version>` or the `-sha-` tag for
+reproducible builds.
 
 ## Build
 
@@ -39,7 +97,7 @@ docker build -f images/opencode/Dockerfile \
   --build-arg NODE_REF=llm-toolkit:node -t llm-toolkit:opencode .
 ```
 
-## Run
+## Run the top layer directly
 
 ```sh
 docker run --rm -it \
@@ -49,7 +107,8 @@ docker run --rm -it \
 ```
 
 Provider keys are plain environment variables (`OPENROUTER_API_KEY`,
-`DEEPSEEK_API_KEY`, …). To keep config and sessions between runs:
+`DEEPSEEK_API_KEY`, …). To keep config and sessions between runs, mount
+`/root/.config/opencode` and/or `/root/.local/share/opencode`:
 
 ```sh
 docker run --rm -it \
@@ -60,8 +119,7 @@ docker run --rm -it \
   ghcr.io/jameshudson/llm-toolkit:opencode
 ```
 
-`/opt/opencode-config` is copied into the writable `/root/.config/opencode` by
-the image's entrypoint hook. Run a one-off command with:
+Run a one-off command with:
 
 ```sh
 docker run --rm --entrypoint opencode llm-toolkit:opencode --version
@@ -74,20 +132,7 @@ amd64 + arm64 and publishes to GHCR as
 `ghcr.io/<owner>/llm-toolkit:{base,node,opencode}`. It runs when `images/**`
 changes, or on manual dispatch, and cuts a release.
 
-Each layer is tagged three ways:
-
-| Tag | Example | Meaning |
-|---|---|---|
-| `:<layer>` | `:opencode` | floating latest |
-| `:<layer>-<version>` | `:opencode-0.1.0` | release version (`images/VERSION`) |
-| `:<layer>-sha-<short>` | `:opencode-sha-abc1234` | immutable, per commit |
-
-Releases are automatic: a push to `main` that changes `images/**` patch-bumps
-`images/VERSION`, commits it, publishes the images, and tags `v<version>`. To cut
-an explicit version, edit `images/VERSION` in the same push — the auto-bump is
-then skipped. To pin an image, use the version or `-sha-` tag.
-
-To publish by hand instead:
+To publish by hand:
 
 ```sh
 export LLM_REGISTRY=ghcr.io/jameshudson/
@@ -117,11 +162,9 @@ not trigger `images.yml`.
 
 ## Notes
 
-- There is no display server: the base image ships `xclip`/`xsel`/`wl-copy`
-  shims (`images/base/clip/llm-clip`) that forward copies to the host clipboard
-  over OSC 52. The terminal must support it (iTerm2, Ghostty, kitty, WezTerm,
-  …).
-- Harness-specific setup ships in the harness image as a hook under
-  `/etc/llm-toolkit/entrypoint.d/` (OpenCode seeds its config that way).
-- To add tools, derive an image with `FROM .../llm-toolkit:opencode` (or
-  `:base` for no Node) and copy a hook into `/etc/llm-toolkit/entrypoint.d/`.
+- There is no display server: the clipboard shims rely on the terminal
+  supporting OSC 52 (iTerm2, Ghostty, kitty, WezTerm, …).
+- The images run as root. A consumer that needs another user must handle it in
+  its own Dockerfile and hook.
+- Builds are multi-arch (`linux/amd64`, `linux/arm64`); the OpenCode binary is
+  selected by `TARGETARCH` and verified against the release `SHA256SUMS`.
