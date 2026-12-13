@@ -1,7 +1,7 @@
 name: images
 
 # Build and publish the llm-toolkit images to GHCR:
-#   ghcr.io/<owner>/llm-toolkit:{base,node,opencode,pi}
+#   ghcr.io/<owner>/llm-toolkit:{base,node,opencode}
 # plus versioned tags (see images/VERSION) and an immutable per-commit tag.
 # Multi-arch (amd64 + arm64) so Apple Silicon pulls a native image.
 #
@@ -124,21 +124,6 @@ jobs:
             ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:opencode-sha-${{ steps.ver.outputs.sha }}
           cache-from: type=gha,scope=opencode
           cache-to: type=gha,mode=max,scope=opencode
-
-      - name: pi
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: images/pi/Dockerfile
-          platforms: ${{ env.PLATFORMS }}
-          push: true
-          build-args: NODE_REF=${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:node
-          tags: |
-            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:pi
-            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:pi-${{ steps.ver.outputs.name }}
-            ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/llm-toolkit:pi-sha-${{ steps.ver.outputs.sha }}
-          cache-from: type=gha,scope=pi
-          cache-to: type=gha,mode=max,scope=pi
 
       # Persist the bumped version only after every image published, so a failed
       # build leaves images/VERSION untouched and the next run retries the same.
