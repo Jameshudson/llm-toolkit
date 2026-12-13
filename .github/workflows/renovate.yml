@@ -1,7 +1,7 @@
 name: renovate
 
 # Self-hosted Renovate: opens PRs to update the Dockerfile base images, the
-# pinned harness versions, and the GitHub Actions used here.
+# pinned OpenCode version, and the GitHub Actions used here.
 #
 # Requires a `RENOVATE_TOKEN` secret: a PAT (classic) with `repo` scope, plus
 # `workflow` so Renovate may update files under .github/workflows/. Config
