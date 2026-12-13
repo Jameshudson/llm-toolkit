@@ -9,7 +9,7 @@ ARG NODE_REF=llm-toolkit:node
 FROM ${NODE_REF}
 
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
-ARG PI_VERSION=1.1.0
+ARG PI_VERSION=1.10.0
 
 # Pi installs with --ignore-scripts per its docs.
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION} \
