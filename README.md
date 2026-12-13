@@ -17,8 +17,7 @@ configuration and state.
 - **Provider keys via env.** OpenRouter and DeepSeek keys are injected as
   environment variables and never written into the repo.
 - **Managed OpenRouter keys.** With an OpenRouter *management* key, `llm` keeps
-  one scoped API key per project+harness (cached in `~/.llm-toolkit/keys.json`),
-  optionally capped by `SESSION_LIMIT`.
+  one scoped API key per project+harness (cached in `~/.llm-toolkit/keys.json`).
 - **Per-repo customization.** Each repo can add mounts, extra tools, config
   overrides, and an on-start hook via `.llm-toolkit/`.
 
@@ -122,7 +121,6 @@ layers with `make build-base`, `make build-node`, `make build-opencode`,
 | `OPENROUTER_MANAGEMENT_KEY` | Admin key from <https://openrouter.ai/settings/management-keys>. One scoped API key per project+harness. Cannot make inference calls. |
 | `OPENROUTER_API_KEY` | Fallback inference key when no management key is set. |
 | `DEEPSEEK_API_KEY` | Injected as-is. DeepSeek has no key-management API, so keys are created in their web UI. |
-| `SESSION_LIMIT` | USD credit limit applied to the managed key (default `$5`). Empty = no limit; changing it re-syncs the existing key's limit. |
 | `LLM_SESSION_KEYS` | `0` disables the managed key and uses `OPENROUTER_API_KEY` directly. |
 
 Keys are resolved in this order (first wins): the environment, the repo's root
@@ -267,10 +265,9 @@ MODEL=openrouter/deepseek/deepseek-v4.1-flash llm pi
 ## Managing keys
 
 ```sh
-or-key create --name my-key [--limit 10] [--reset daily] [--raw]
+or-key create --name my-key [--raw]
 or-key list
 or-key get <hash>
-or-key update <hash> [--limit 10]
 or-key delete <hash>
 ```
 

@@ -25,8 +25,7 @@
 #
 # When OPENROUTER_MANAGEMENT_KEY is set (and LLM_SESSION_KEYS is not 0), one
 # OpenRouter API key per project+harness is reused (cached in
-# ~/.llm-toolkit/keys.json) and injected as OPENROUTER_API_KEY, capped by
-# SESSION_LIMIT.
+# ~/.llm-toolkit/keys.json) and injected as OPENROUTER_API_KEY.
 set -euo pipefail
 
 # LLM_TOOLKIT_DIR lets an installed CLI point back at its data dir.
@@ -396,9 +395,7 @@ if [ "$HARNESS" != "shell" ] && [ "$LLM_SESSION_KEYS" != "0" ] && [ -n "${OPENRO
     stale="$("$TOOLKIT_DIR/bin/or-key" list 2>/dev/null | jq -r --arg n "$KEY_LABEL" '(if type=="object" then .data else . end)[]? | select(.name==$n) | .hash' 2>/dev/null || true)"
     while IFS= read -r h; do [ -n "$h" ] && "$TOOLKIT_DIR/bin/or-key" delete "$h" >/dev/null 2>&1 || true; done <<<"$stale"
 
-    create_args=(--name "$KEY_LABEL")
-    [ -n "${SESSION_LIMIT:-}" ] && create_args+=(--limit "$SESSION_LIMIT")
-    if resp="$("$TOOLKIT_DIR/bin/or-key" create "${create_args[@]}" 2>/dev/null)"; then
+    if resp="$("$TOOLKIT_DIR/bin/or-key" create --name "$KEY_LABEL" 2>/dev/null)"; then
       SESSION_KEY="$(jq -r '.key // .data.key' <<<"$resp")"
       KEY_HASH="$(jq -r '.data.hash // .hash // empty' <<<"$resp")"
       tmp="$KEY_CACHE.tmp.$$"
@@ -415,13 +412,6 @@ if [ "$HARNESS" != "shell" ] && [ "$LLM_SESSION_KEYS" != "0" ] && [ -n "${OPENRO
 
   if [ -n "$SESSION_KEY" ]; then
     OPENROUTER_API_KEY="$SESSION_KEY"; export OPENROUTER_API_KEY
-    if [ -n "$KEY_HASH" ] && [ -n "${SESSION_LIMIT:-}" ]; then
-      key_json="$("$TOOLKIT_DIR/bin/or-key" get "$KEY_HASH" 2>/dev/null || true)"
-      # Keep the key's credit limit in sync with SESSION_LIMIT.
-      cur_limit="$(jq -r '.limit // empty' <<<"$key_json" 2>/dev/null || true)"
-      [ "$cur_limit" = "$SESSION_LIMIT" ] \
-        || "$TOOLKIT_DIR/bin/or-key" update "$KEY_HASH" --limit "$SESSION_LIMIT" >/dev/null 2>&1 || true
-    fi
   fi
 fi
 

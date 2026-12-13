@@ -133,7 +133,7 @@ keys:
 	@$(LOADENV) "$(TOOLKIT_DIR)/bin/or-key" list
 
 key-create:
-	@$(LOADENV) "$(TOOLKIT_DIR)/bin/or-key" create --name "$(NAME)" $(if $(LIMIT),--limit $(LIMIT),)
+	@$(LOADENV) "$(TOOLKIT_DIR)/bin/or-key" create --name "$(NAME)"
 
 key-delete:
 	@$(LOADENV) "$(TOOLKIT_DIR)/bin/or-key" delete "$(HASH)"
