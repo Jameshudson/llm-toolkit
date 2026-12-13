@@ -5,13 +5,12 @@
 #   llm init                          # copy the toolkit's template/ into .llm-toolkit/
 #   llm config                        # re-seed .llm-toolkit/config/ from the defaults
 #   llm opencode [opencode args...]   # interactive opencode TUI
-#   llm pi [pi args...]               # interactive pi
 #   llm shell                         # bash inside the container
-#   llm run --harness pi "prompt"     # convenience one-shot
+#   llm run --harness opencode "prompt"  # convenience one-shot
 #
 # Per-repo customization (all optional, read from the state dir):
 #   .env              keys and defaults (see .env.example)
-#   config/           opencode/pi config overriding the toolkit defaults
+#   config/           opencode config overriding the toolkit defaults
 #   image/Dockerfile  derived image FROM ${LLM_REGISTRY}llm-toolkit:${HARNESS}
 #   image/mounts      extra docker mounts, one "host:container[:opts]" per line
 #                     (leading ~ -> $HOME, and $VAR -> environment, on either side)
@@ -126,8 +125,6 @@ TEMPLATE="$TOOLKIT_DIR/template"
 # Harness config: the repo's own config/ if present, else the template's.
 CONFIG_OPENCODE="$STATE_DIR/config/opencode"
 [ -d "$CONFIG_OPENCODE" ] || CONFIG_OPENCODE="$TEMPLATE/config/opencode"
-CONFIG_PI="$STATE_DIR/config/pi/agent"
-[ -d "$CONFIG_PI" ] || CONFIG_PI="$TEMPLATE/config/pi/agent"
 
 # Image refs. LLM_REGISTRY is the prefix before "llm-toolkit", e.g.
 # "ghcr.io/you/" (trailing slash). Empty means local tags. LLM_IMAGE overrides
@@ -142,7 +139,7 @@ export LLM_STATE_DIR="$STATE_DIR"
 die() { echo "llm: $*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -226,9 +223,9 @@ if [ "$HARNESS" = "config" ]; then
 fi
 
 case "$HARNESS" in
-  opencode|pi|shell) ;;
+  opencode|shell) ;;
   -h|--help|help) usage 0 ;;
-  *) die "unknown harness: $HARNESS (expected 'opencode', 'pi', or 'shell')" ;;
+  *) die "unknown harness: $HARNESS (expected 'opencode' or 'shell')" ;;
 esac
 
 [ -d "$WORKDIR" ] || die "WORKDIR does not exist: $WORKDIR"
@@ -267,7 +264,6 @@ fi
 if [ "$HARNESS" != "shell" ] && [ "${LLM_SKIP_KEY_CHECK:-0}" != "1" ]; then
   case "$HARNESS" in
     opencode) cfg="$CONFIG_OPENCODE/opencode.jsonc" ;;
-    pi)       cfg="$CONFIG_PI/settings.json" ;;
     *)        cfg="" ;;
   esac
   provider=""
@@ -420,8 +416,6 @@ mounts=(
   -v "$WORKDIR:/workspace"
   -v "$CONFIG_OPENCODE:/opt/opencode-config:ro"
   -v "$STATE_DIR/data/opencode:/root/.local/share/opencode"
-  -v "$CONFIG_PI:/opt/pi-config:ro"
-  -v "$STATE_DIR/data/pi/agent:/root/.pi/agent"
 )
 [ -d "$HOME/.ssh" ] && mounts+=(-v "$HOME/.ssh:/root/.ssh-host:ro")
 [ -f "$HOME/.gitconfig" ] && mounts+=(-v "$HOME/.gitconfig:/etc/gitconfig:ro")

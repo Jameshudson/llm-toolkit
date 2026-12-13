@@ -7,9 +7,8 @@
 #   make init                   create .env + state dir in this repo
 #   make config                 copy toolkit config into the repo for customization
 #   make opencode               interactive opencode
-#   make pi                     interactive pi
 #   make shell                  a shell inside the base image
-#   make run HARNESS=pi ARGS="summarise this repo"
+#   make run HARNESS=opencode ARGS="summarise this repo"
 #   make keys / key-create / key-delete
 #
 # Set LLM_REGISTRY=ghcr.io/<you>/ to build and publish registry-tagged images;
@@ -40,7 +39,6 @@ LLM_REGISTRY   ?=
 BASE_IMAGE     := $(LLM_REGISTRY)llm-toolkit:base
 NODE_IMAGE     := $(LLM_REGISTRY)llm-toolkit:node
 OPENCODE_IMAGE := $(LLM_REGISTRY)llm-toolkit:opencode
-PI_IMAGE       := $(LLM_REGISTRY)llm-toolkit:pi
 REPO_SLUG      := $(shell basename $(REPO_ROOT) | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g')
 VERSION        := $(shell tr -d '[:space:]' < $(TOOLKIT_DIR)/images/VERSION 2>/dev/null)
 
@@ -56,14 +54,14 @@ LOADENV := set -a; for f in "$(TOOLKIT_DIR)/.env" "$(STATE_DIR)/.env"; do [ -f "
 export WORKDIR TERM LLM_REGISTRY
 export LLM_STATE_DIR := $(STATE_DIR)
 
-.PHONY: help build build-base build-node build-opencode build-pi publish check-registry install uninstall init config opencode pi shell run keys key-create key-delete clean
+.PHONY: help build build-base build-node build-opencode publish check-registry install uninstall init config opencode shell run keys key-create key-delete clean
 
 help:
 	@sed -n '3,17p' $(MAKEFILE_LIST) | sed 's/^# \{0,1\}//'
 
-build: build-base build-node build-opencode build-pi
+build: build-base build-node build-opencode
 	@if [ -f "$(STATE_DIR)/Dockerfile" ]; then \
-		for h in base opencode pi; do \
+		for h in base opencode; do \
 			echo "building llm-toolkit:repo-$(REPO_SLUG)-$$h ..."; \
 			docker build -f "$(STATE_DIR)/Dockerfile" \
 				--build-arg "LLM_REGISTRY=$(LLM_REGISTRY)" --build-arg "HARNESS=$$h" \
@@ -84,10 +82,6 @@ build-opencode: build-node
 	docker build -f $(TOOLKIT_DIR)/images/opencode/Dockerfile \
 		--build-arg "NODE_REF=$(NODE_IMAGE)" -t $(OPENCODE_IMAGE) $(TOOLKIT_DIR)
 
-build-pi: build-node
-	docker build -f $(TOOLKIT_DIR)/images/pi/Dockerfile \
-		--build-arg "NODE_REF=$(NODE_IMAGE)" -t $(PI_IMAGE) $(TOOLKIT_DIR)
-
 check-registry:
 	@[ -n "$(LLM_REGISTRY)" ] || { echo "set LLM_REGISTRY, e.g. ghcr.io/<you>/" >&2; exit 1; }
 
@@ -95,8 +89,7 @@ publish: check-registry build
 	docker push $(BASE_IMAGE)
 	docker push $(NODE_IMAGE)
 	docker push $(OPENCODE_IMAGE)
-	docker push $(PI_IMAGE)
-	@for h in base node opencode pi; do \
+	@for h in base node opencode; do \
 		docker tag "$(LLM_REGISTRY)llm-toolkit:$$h" "$(LLM_REGISTRY)llm-toolkit:$$h-$(VERSION)" && \
 		docker push "$(LLM_REGISTRY)llm-toolkit:$$h-$(VERSION)"; \
 	done
@@ -119,9 +112,6 @@ config:
 
 opencode:
 	@"$(TOOLKIT_DIR)/bin/llm" opencode $(ARGS)
-
-pi:
-	@"$(TOOLKIT_DIR)/bin/llm" pi $(ARGS)
 
 shell:
 	@"$(TOOLKIT_DIR)/bin/llm" shell

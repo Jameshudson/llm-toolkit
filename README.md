@@ -1,6 +1,6 @@
 # llm-toolkit
 
-Run coding harnesses (`opencode`, `pi`) inside a container — nothing installed
+Run `opencode` inside a container — nothing installed
 on the host.
 
 
@@ -13,7 +13,7 @@ configuration and state.
 
 - **Modular images.** `llm-toolkit:base` has the OS toolchain (git, ripgrep,
   jq, ssh, …) but no Node and no harness. `llm-toolkit:node` adds Node 24, and
-  `llm-toolkit:opencode` / `llm-toolkit:pi` add one harness each.
+  `llm-toolkit:opencode` adds the harness.
 - **Provider keys via env.** OpenRouter and DeepSeek keys are injected as
   environment variables and never written into the repo.
 - **Managed OpenRouter keys.** With an OpenRouter *management* key, `llm` keeps
@@ -26,7 +26,7 @@ configuration and state.
 ```
 bin/llm         CLI: manage the OpenRouter key and run the container
 bin/or-key      OpenRouter Management API helper (create/list/get/update/delete keys)
-images/         base/, node/, opencode/, pi/ image definitions + shared entrypoint
+images/         base/, node/, opencode/ image definitions + shared entrypoint
 template/       the .llm-toolkit/ template `llm init` copies into a repo
 include.mk      optional make sugar for project repos
 ```
@@ -65,7 +65,7 @@ untouched.
 ### Publish (optional)
 
 This repo's images are published to GHCR as
-`ghcr.io/jameshudson/llm-toolkit:{base,node,opencode,pi}` by the `images` GitHub
+`ghcr.io/jameshudson/llm-toolkit:{base,node,opencode}` by the `images` GitHub
 Actions workflow (`.github/workflows/images.yml`). It runs when the image
 definitions change (`images/**`) or on manual dispatch, builds multi-arch
 (amd64 + arm64) so Apple Silicon pulls a native image, and cuts a release.
@@ -88,7 +88,7 @@ To publish by hand instead:
 
 ```sh
 export LLM_REGISTRY=ghcr.io/jameshudson/
-make publish      # builds and pushes llm-toolkit:{base,node,opencode,pi}
+make publish      # builds and pushes llm-toolkit:{base,node,opencode}
 ```
 
 `LLM_REGISTRY` is the prefix before `llm-toolkit` (trailing slash). With it set,
@@ -104,15 +104,13 @@ settings) before pulling.
 | Image | Contents |
 |---|---|
 | `llm-toolkit:base` | Debian bookworm-slim + git, ripgrep, jq, curl, ssh, archive tools, and OSC 52 clipboard shims. No Node, no harness. |
-| `llm-toolkit:node` | base + Node 24. Shared by both harness images. |
+| `llm-toolkit:node` | base + Node 24. Shared by the harness image. |
 | `llm-toolkit:opencode` | node + opencode. |
-| `llm-toolkit:pi` | node + pi. |
 | `llm-toolkit:repo-<name>-<harness>` | optional per-repo derived image (see below). |
 
 `llm <harness>` uses `<registry>llm-toolkit:<harness>`; `llm shell` uses the base
 (or the repo's derived base). Override with `LLM_IMAGE=<tag>`. Build individual
-layers with `make build-base`, `make build-node`, `make build-opencode`,
-`make build-pi`.
+layers with `make build-base`, `make build-node`, `make build-opencode`.
 
 ## Keys
 
@@ -141,7 +139,7 @@ From anywhere inside a git repo:
 ```sh
 llm init          # scaffold .llm-toolkit/, add the .env block + .gitignore entries
 $EDITOR .env
-llm opencode      # or: llm pi
+llm opencode
 ```
 
 `llm init` copies the toolkit's `template/` into the repo as `.llm-toolkit/`
@@ -171,15 +169,15 @@ Optional make sugar — add one line to the repo's Makefile:
 -include $(HOME)/.local/share/llm-toolkit/include.mk
 ```
 
-then `make llm-opencode`, `make llm-pi`, `make llm-shell`, `make llm-run
-HARNESS=pi ARGS="..."`.
+then `make llm-opencode`, `make llm-shell`, `make llm-run
+HARNESS=opencode ARGS="..."`.
 
 ### What `llm init` creates
 
 ```
 .llm-toolkit/
 ├── README.md            what each file is
-├── config/              opencode/pi config for this project (commit it)
+├── config/              opencode config for this project (commit it)
 ├── image/               derived Dockerfile, mounts, on-start.sh (commit it)
 └── data/                harness sessions, auth, caches (gitignored)
 
@@ -239,15 +237,15 @@ RUN apt-get update \
 
 `llm` builds it as `llm-toolkit:repo-<repo-name>-<harness>` on first use and
 rebuilds it whenever the base image changes, and the matching run uses it
-automatically. Deriving from `base` gives you no Node — use `HARNESS=opencode`
-(or `pi`) if the tools need it.
+automatically. Deriving from `base` gives you no Node — use `HARNESS=opencode` if the
+tools need it.
 
 For lighter, on-demand setup, add `.llm-toolkit/image/on-start.sh` — it runs
 inside the container (as root, in `/workspace`) before the harness starts.
 
 ### Config
 
-`.llm-toolkit/config/` holds this project's opencode/pi config, seeded by
+`.llm-toolkit/config/` holds this project's opencode config, seeded by
 `llm init` from the template. Edit and commit it. When it is absent, `llm` falls
 back to the template defaults; `llm config` re-seeds it.
 
@@ -255,11 +253,10 @@ back to the template defaults; `llm config` re-seeds it.
 
 ```sh
 llm opencode                    # opencode TUI
-llm pi                          # pi
 llm shell                       # bash inside the container
-llm run --harness pi "summarise this repo"
+llm run --harness opencode "summarise this repo"
 llm opencode WORKDIR=~/x        # run against another directory
-MODEL=openrouter/deepseek/deepseek-v4.1-flash llm pi
+MODEL=openrouter/deepseek/deepseek-v4.1-flash llm opencode
 ```
 
 ## Managing keys
@@ -284,7 +281,7 @@ manual dispatch) using the root `renovate.json`. It opens PRs for:
 - the Dockerfile base images (`debian:bookworm-slim`, `node:24-bookworm-slim`);
 - the GitHub Actions used in `.github/workflows/`;
 - the harness versions — annotate an `ARG` with `# renovate:` (see
-  `images/pi/Dockerfile` and `images/opencode/Dockerfile`).
+  `images/opencode/Dockerfile`).
 
 OpenCode v2 ships as a native binary, so `images/opencode/Dockerfile` tracks
 plain `vX.Y.Z` tags from `anomalyco/opencode` GitHub releases (`extractVersion`
@@ -301,8 +298,8 @@ do not trigger `images.yml`, so an auto-merge would publish nothing.
 ## Notes
 
 - The base entrypoint is harness-agnostic. Harness-specific setup ships in the
-  harness image as a hook under `/etc/llm-toolkit/entrypoint.d/` (pi seeds its
-  config that way); a repo can add image hooks too, or use `on-start.sh`.
+  harness image as a hook under `/etc/llm-toolkit/entrypoint.d/` (the opencode
+  image seeds its config that way); a repo can add image hooks too, or use `on-start.sh`.
 - The host's `~/.ssh` and git config are mounted for git operations; the SSH
   agent socket is forwarded when available.
 - There's no display server, so the base image ships `xclip`/`xsel`/`wl-copy`

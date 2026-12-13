@@ -10,7 +10,7 @@ Commit this directory, except the runtime state:
 
 | Path | Purpose |
 |---|---|
-| `config/` | opencode/pi config for this project. Edit and commit; `llm config` re-seeds it from the defaults (overwriting). |
+| `config/` | opencode config for this project. Edit and commit; `llm config` re-seeds it from the defaults (overwriting). |
 | `image/` | Container config: derived `Dockerfile`, `mounts`, `on-start.sh`. |
 | `data/` | Harness runtime state (sessions, auth, caches) — gitignored. |
 
