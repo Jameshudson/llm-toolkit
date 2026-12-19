@@ -12,7 +12,7 @@ FROM ${NODE_REF}
 # vX.Y.Z release tags — extractVersion filters the repo's other release lines
 # (vscode-v*, process-daemon-v*, cli-rs-v*), which semver-coerced would accept.
 # renovate: datasource=github-releases depName=anomalyco/opencode extractVersion=^v(?<version>\d+\.\d+\.\d+)$
-ARG OPENCODE_VERSION=2.5.1
+ARG OPENCODE_VERSION=2.6.4
 
 # Match the official packaging: use the baseline x64 build (like the Homebrew
 # formula) so the image also runs on x86 hosts without AVX2.
